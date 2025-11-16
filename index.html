@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo da Memória - Emojis</title>
+    <!-- Importando a fonte Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --cor-fundo: hsl(210, 40%, 96%);
+            --cor-fundo-jogo: #ffffff;
+            --cor-carta: hsl(210, 30%, 88%);
+            --cor-carta-frente: hsl(210, 30%, 98%);
+            --cor-sombra: hsl(210, 20%, 70%);
+            --cor-texto: hsl(210, 10%, 30%);
+            --cor-destaque: hsl(140, 70%, 50%);
+            --tempo-animacao: 0.6s;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: var(--cor-fundo);
+            color: var(--cor-texto);
+            padding: 20px;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .container-jogo {
+            background-color: var(--cor-fundo-jogo);
+            padding: 24px;
+            border-radius: 16px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.08);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        /* Define a perspectiva para o efeito 3D */
+        .tabuleiro {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            perspective: 1000px; /* Essencial para a animação 3D */
+        }
+
+        .carta {
+            width: 100%;
+            aspect-ratio: 1 / 1; /* Mantém a carta quadrada */
+            position: relative;
+            transform-style: preserve-3d; /* Permite a transformação 3D */
+            transition: transform var(--tempo-animacao);
+            cursor: pointer;
+            border-radius: 8px;
+        }
+
+        .carta.virada {
+            transform: rotateY(180deg); /* Gira a carta */
+        }
+        
+        /* Estilo para cartas que formaram par */
+        .carta.combinada {
+            transform: rotateY(180deg) scale(0.95);
+            opacity: 0.7;
+            cursor: default;
+        }
+        
+        /* Hover sutil apenas em cartas não viradas */
+        .carta:not(.virada):not(.combinada):hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+        }
+
+        .face-carta {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem; /* Tamanho do emoji (ajustável) */
+            border-radius: 8px;
+            box-shadow: 0 4px 8px var(--cor-sombra);
+            backface-visibility: hidden; /* Esconde o lado de trás */
+        }
+
+        .carta-verso {
+            background: linear-gradient(135deg, var(--cor-carta), hsl(210, 30%, 92%));
+            color: var(--cor-texto);
+            font-size: 3rem;
+        }
+
+        .carta-frente {
+            background-color: var(--cor-carta-frente);
+            transform: rotateY(180deg); /* Começa virada para "dentro" */
+        }
+        
+        /* Media query para telas menores */
+        @media (max-width: 480px) {
+            .face-carta {
+                font-size: 2rem;
+            }
+            .carta-verso {
+                font-size: 2.5rem;
+            }
+            .container-jogo {
+                padding: 16px;
+            }
+            .tabuleiro {
+                gap: 8px;
+            }
+        }
+
+        .controles {
+            display: flex;
+            justify-content: center;
+            margin-top: 24px;
+        }
+
+        #btn-reiniciar {
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--cor-destaque);
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.2s;
+        }
+
+        #btn-reiniciar:hover {
+            background-color: hsl(140, 70%, 45%);
+            transform: translateY(-2px);
+        }
+
+        #mensagem-vitoria {
+            margin-top: 20px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--cor-destaque);
+            text-align: center;
+            height: 20px; /* Evita pulo de layout */
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Jogo da Memória Emoji</h1>
+
+    <div class="container-jogo">
+        <div class="tabuleiro" id="tabuleiro-jogo">
+            <!-- As cartas serão geradas pelo JavaScript -->
+        </div>
+        
+        <div id="mensagem-vitoria"></div>
+
+        <div class="controles">
+            <button id="btn-reiniciar">Reiniciar Jogo</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabuleiro = document.getElementById('tabuleiro-jogo');
+            const btnReiniciar = document.getElementById('btn-reiniciar');
+            const msgVitoria = document.getElementById('mensagem-vitoria');
+
+            // Emojis que vamos usar (8 pares = 16 cartas)
+            const emojisBase = ['😀', '😍', '🚀', '🔥', '🎉', '🌟', '🧠', '💻'];
+
+            let cartas = [];
+            let cartasViradas = [];
+            let travarTabuleiro = false; // Impede cliques enquanto verifica
+            let paresEncontrados = 0;
+
+            // Função para inicializar o jogo
+            function iniciarJogo() {
+                paresEncontrados = 0;
+                cartasViradas = [];
+                travarTabuleiro = false;
+                tabuleiro.innerHTML = '';
+                msgVitoria.textContent = '';
+                
+                // Duplica e embaralha os emojis
+                const emojisDuplicados = [...emojisBase, ...emojisBase];
+                const emojisEmbaralhados = embaralhar(emojisDuplicados);
+
+                // Cria as cartas no HTML
+                emojisEmbaralhados.forEach(emoji => {
+                    const carta = criarElementoCarta(emoji);
+                    tabuleiro.appendChild(carta);
+                });
+                
+                // Adiciona o evento de clique em todas as cartas
+                cartas = document.querySelectorAll('.carta');
+                cartas.forEach(carta => carta.addEventListener('click', virarCarta));
+            }
+
+            // Algoritmo de Fisher-Yates para embaralhar
+            function embaralhar(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+
+            // Função para criar o HTML de uma carta
+            function criarElementoCarta(emoji) {
+                const carta = document.createElement('div');
+                carta.classList.add('carta');
+                carta.dataset.emoji = emoji; // Armazena o emoji no dataset
+
+                carta.innerHTML = `
+                    <div class="face-carta carta-verso">❓</div>
+                    <div class="face-carta carta-frente">${emoji}</div>
+                `;
+                return carta;
+            }
+
+            // Lógica principal ao clicar em uma carta
+            function virarCarta() {
+                // 'this' é a carta que foi clicada
+                if (travarTabuleiro) return; // Se o tabuleiro estiver travado, ignora o clique
+                if (this === cartasViradas[0]) return; // Ignora clique na mesma carta
+                if (this.classList.contains('combinada')) return; // Ignora clique em carta já combinada
+
+                this.classList.add('virada');
+                cartasViradas.push(this);
+
+                // Se duas cartas foram viradas, verifica se são iguais
+                if (cartasViradas.length === 2) {
+                    travarTabuleiro = true; // Trava o tabuleiro
+                    verificarCombinacao();
+                }
+            }
+
+            // Verifica se as duas cartas viradas são um par
+            function verificarCombinacao() {
+                const [cartaUm, cartaDois] = cartasViradas;
+                const éCombinacao = cartaUm.dataset.emoji === cartaDois.dataset.emoji;
+
+                if (éCombinacao) {
+                    processarCombinacao(cartaUm, cartaDois);
+                } else {
+                    desvirarCartas(cartaUm, cartaDois);
+                }
+            }
+
+            // Se for um par, marca como "combinada"
+            function processarCombinacao(cartaUm, cartaDois) {
+                cartaUm.classList.add('combinada');
+                cartaDois.classList.add('combinada');
+                
+                paresEncontrados++;
+                resetarTurno();
+                verificarVitoria();
+            }
+
+            // Se não for um par, vira de volta após um tempo
+            function desvirarCartas(cartaUm, cartaDois) {
+                setTimeout(() => {
+                    cartaUm.classList.remove('virada');
+                    cartaDois.classList.remove('virada');
+                    resetarTurno();
+                }, 1000); // 1 segundo para o jogador ver as cartas
+            }
+
+            // Limpa o array de cartas viradas e destrava o tabuleiro
+            function resetarTurno() {
+                cartasViradas = [];
+                travarTabuleiro = false;
+            }
+
+            // Verifica se o jogo terminou
+            function verificarVitoria() {
+                if (paresEncontrados === emojisBase.length) {
+                    msgVitoria.textContent = 'Parabéns! Você venceu!';
+                }
+            }
+
+            // Event listener para o botão de reiniciar
+            btnReiniciar.addEventListener('click', iniciarJogo);
+
+            // Inicia o jogo quando a página carrega
+            iniciarJogo();
+        });
+    </script>
+
+</body>
+</html>
